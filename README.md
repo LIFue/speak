@@ -115,6 +115,67 @@ make vet        # 静态检查
 - 后端日志不输出 API Key、Authorization / x-api-key 头。
 - 编辑配置时 API Key 留空表示保留原值。
 
+## CI/CD
+
+推送到 `main` 分支时，Gitea 通过 webhook 触发 Jenkins 自动构建 Docker 镜像并推送到私有 registry。**不含自动部署**——镜像推送完成后，需在运行环境手动拉取更新。
+
+整体流程：
+
+```
+git push origin main
+  → Gitea webhook → Jenkins
+  → docker build（复用仓库 Dockerfile）→ docker push hub.lifue.pve/lifue/speak
+  → 结束（人工部署）
+```
+
+### 前置配置（仅需一次）
+
+#### Jenkins 侧
+
+1. **安装 Gitea 插件**：Manage Jenkins → Plugins → 安装 `Gitea Plugin`，让 Jenkins 能接收 Gitea webhook。
+
+2. **创建凭据**（Manage Jenkins → Credentials）：
+   - Docker Registry 凭据：类型 `Username with password`，**ID 填 `hub-lifue-pve-creds`**，值为 `hub.lifue.pve` 的账号密码。
+   - Gitea 凭据（可选，用于构建状态回写）：类型 `Username with password` 或 `Secret text`，**ID 填 `gitea-creds`**，值为 Gitea personal access token。
+
+3. **配置 Gitea Server**：Manage Jenkins → System → Gitea，地址填 `https://git.lifue.pve`，选择上面的 `gitea-creds`。
+
+4. **创建 Pipeline 任务**：选 `Pipeline` 类型，定义选 `Pipeline script from SCM`，指向本仓库，Script Path = `Jenkinsfile`；或用 Gitea 插件提供的多分支任务，自动发现 `Jenkinsfile`。
+
+> Jenkins agent 需能执行 `docker` 命令（挂载 `docker.sock` 或安装 docker CLI）。Jenkinsfile 中 `agent any` 假设满足此条件。
+
+#### Gitea 侧
+
+仓库 Settings → Webhooks → Add Webhook → Gitea：
+- **Target URL**：Jenkins 的 webhook 地址（Gitea 插件会在 Jenkins 任务配置页给出，形如 `https://jenkins.lifue.pve/gitea-webhook/post`）。
+- **HTTP Method**：`POST`。
+- **触发事件**：仅勾选 `Push Events`。
+- 勾选 `Active` 后点 `Test Delivery`，确认 Jenkins 收到并返回 200。
+
+### 镜像 tag 规则
+
+每次构建会推送两个 tag：
+- `hub.lifue.pve/lifue/speak:latest` —— 永远指向最新 main。
+- `hub.lifue.pve/lifue/speak:<version>` —— `<version>` 为 `git describe`（tag 优先，否则 commit hash）。
+
+### 部署（手动）
+
+镜像推送后，在运行环境更新：
+
+```bash
+docker pull hub.lifue.pve/lifue/speak:latest
+docker compose up -d      # 若 compose 文件已改为引用该镜像
+```
+
+若希望 `docker-compose.yml` 直接使用已推送的镜像而非从源码构建，把服务定义里的 `build:` 换成：
+
+```yaml
+services:
+  speak:
+    image: hub.lifue.pve/lifue/speak:latest
+    # 删除 build: 块
+```
+
 ## 功能一览
 
 | 功能 | 说明 |
