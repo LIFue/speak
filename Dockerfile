@@ -16,9 +16,9 @@ WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json* ./
 RUN npm ci
 
-# 复制前端源码与 vite 配置，构建产物输出到 /build/web/dist。
+# 复制前端源码与 vite 配置，构建产物输出到 /web/dist。
 COPY frontend/ ./
-# vite.config.ts 中 outDir 为 ../web/dist，需要其父目录存在。
+# vite.config.ts 中 outDir 为 ../web/dist，WORKDIR 为 /build，故 ../web/dist 解析为 /web/dist，需要其父目录（/）存在。
 RUN mkdir -p ../web/dist && npm run build
 
 ########################################
@@ -41,7 +41,7 @@ COPY internal/ ./internal/
 COPY web/web.go ./web/web.go
 
 # 从前端阶段拷贝构建产物，供 go:embed 内嵌。
-COPY --from=frontend /build/web/dist ./web/dist
+COPY --from=frontend /web/dist ./web/dist
 
 # 版本号来自 build arg（与 Makefile 一致）。
 ARG VERSION=dev
