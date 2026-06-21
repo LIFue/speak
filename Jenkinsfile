@@ -46,9 +46,13 @@ pipeline {
                         ."""
 
                 // 推送到私有 registry：withRegistry 会用凭据自动 docker login。
-                docker.withRegistry('https://hub.lifue.pve', REGISTRY_CREDENTIALS) {
-                    docker.image("${IMAGE}:${VERSION}").push()
-                    docker.image("${IMAGE}:latest").push()
+                // 注意：docker.withRegistry 是 Groovy 对象方法，声明式流水线的 steps 块里
+                //       不允许直接调用对象方法，必须包裹在 script { } 块中。
+                script {
+                    docker.withRegistry('https://hub.lifue.pve', REGISTRY_CREDENTIALS) {
+                        docker.image("${IMAGE}:${VERSION}").push()
+                        docker.image("${IMAGE}:latest").push()
+                    }
                 }
 
                 echo "==> 已推送: ${IMAGE}:${VERSION} 和 ${IMAGE}:latest"
