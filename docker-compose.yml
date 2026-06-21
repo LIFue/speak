@@ -1,0 +1,51 @@
+# Speak — Docker Compose 部署文件。
+#
+# 使用：
+#   docker compose up -d --build      构建并后台启动
+#   docker compose logs -f            查看日志
+#   docker compose down               停止并删除容器（保留数据卷）
+#   docker compose down -v            停止并删除容器与数据卷
+#
+# 启动后访问 http://localhost:8080
+# SQLite 数据持久化在命名卷 speak-data 中。
+
+services:
+  speak:
+    # 由源码构建；也可改为已发布的镜像，如 image: ghcr.io/lifue/speak:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VERSION: ${VERSION:-latest}
+    image: speak:${VERSION:-latest}
+    container_name: speak
+    restart: unless-stopped
+
+    ports:
+      - "${SPEAK_PORT:-8080}:8080"
+
+    environment:
+      # 监听容器内部地址（由 Docker 映射到宿主端口）。
+      SPEAK_ADDR: ":8080"
+      # SQLite 落在挂载卷中，持久化。
+      SPEAK_DB: "/app/data/speak.db"
+      # CORS 来源；如需限制可在此设置，例如 https://speak.example.com。
+      SPEAK_CORS_ORIGIN: "${SPEAK_CORS_ORIGIN:-*}"
+      GIN_MODE: release
+      # 时区（影响日志时间戳）。
+      TZ: ${TZ:-Asia/Shanghai}
+
+    volumes:
+      - speak-data:/app/data
+
+    # 依赖宿主网络访问 LLM API（如 api.openai.com），使用默认 bridge 网络即可。
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  speak-data:
+    name: speak-data

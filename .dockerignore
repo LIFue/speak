@@ -1,0 +1,42 @@
+# Docker 构建上下文忽略清单：减小上下文体积、加速构建、避免污染镜像。
+
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Go 本地构建产物与缓存
+speak
+speak.exe
+dist/
+coverage.out
+coverage.html
+*.test
+*.out
+
+# 前端依赖与本地构建产物（容器内会重新 npm ci / npm run build）
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# 已构建的内嵌前端产物（由容器内重新生成）
+web/dist/*
+!web/dist/index.html
+
+# 运行时数据卷（绝不打入镜像）
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+tmp/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+*.log
+
+# 文档
+doc/
+README.md
