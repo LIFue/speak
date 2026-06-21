@@ -33,7 +33,16 @@ pipeline {
     // 仅 main 分支触发完整构建。其它分支（如 PR / 功能分支）不会跑这个 stage。
     stages {
         stage('构建并推送镜像') {
-            when { branch 'main' }
+            // 触发条件：
+            //   - 多分支/webhook 推送且分支为 main 时构建（保留「仅 main 构建」的保护意图）
+            //   - 手动 Build Now 或普通 Pipeline（无 BRANCH_NAME 上下文）时也放行
+            //     否则 when { branch 'main' } 会因 env.BRANCH_NAME 为 null 而恒为 false，导致 stage 被跳过。
+            when {
+                anyOf {
+                    branch 'main'
+                    expression { env.BRANCH_NAME == null }
+                }
+            }
             steps {
                 echo "==> 版本号: ${VERSION}"
 
