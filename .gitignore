@@ -1,5 +1,8 @@
 # Go
 /data/
+
+# 运行时配置：忽略真实配置，保留示例文件（config.example.yaml）。
+/config.yaml
 *.db
 *.db-journal
 *.db-wal

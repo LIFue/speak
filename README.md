@@ -24,6 +24,7 @@ Speak/                  # 单一 Go 模块（github.com/lifue/Speak）
     model/              # 数据模型
     migration/          # 自动建表迁移
     server/             # 依赖装配与路由（含 SPA 静态托管）
+    config/             # 运行时配置加载（config.yaml + 环境变量覆盖）
   web/                  # 内嵌前端产物
     web.go              # //go:embed all:dist + DistFS()
     dist/               # Vite 构建输出（构建后生成，占位 index.html 已提交）
@@ -64,6 +65,27 @@ make dev-frontend       # http://localhost:5173
 
 开发时访问 `http://localhost:5173`，前端改动即时生效。
 
+### 配置文件
+
+启动时默认读取项目根目录下的 `config.yaml`（不存在则使用内置默认值）。可复制示例文件后按需修改：
+
+```bash
+cp config.example.yaml config.yaml
+```
+
+```yaml
+server:
+  addr: ":8080"          # 监听地址
+  db: "data/speak.db"    # SQLite 路径，首次启动自动建表
+  cors_origin: "*"       # CORS 来源
+  frontend_dir: ""       # 前端磁盘目录（覆盖内嵌资源，本地调试用）
+gin_mode: ""             # 空=release；debug 时设为 debug
+```
+
+也可用 `-config` 指定其他路径：`./speak -config /etc/speak/config.yaml`。
+
+**配置来源优先级**（高 → 低）：环境变量 > 配置文件 > 内置默认值。即同名环境变量存在且非空时，会覆盖配置文件中的值——因此下方表格中的环境变量依然有效，可在不改配置文件的情况下临时覆盖。
+
 ### 运行环境变量
 
 | 变量 | 默认值 | 说明 |
@@ -72,6 +94,7 @@ make dev-frontend       # http://localhost:5173
 | `SPEAK_DB` | `data/speak.db` | SQLite 路径，首次启动自动建表 |
 | `SPEAK_CORS_ORIGIN` | `*` | CORS 来源 |
 | `SPEAK_FRONTEND` | （空） | 前端磁盘目录，**设置后覆盖内嵌资源**，便于本地调试前端而无需重新 `go build` |
+| `GIN_MODE` | （空=release） | gin 运行模式，调试时设为 `debug` |
 
 ## 测试与检查
 

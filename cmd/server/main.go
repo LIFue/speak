@@ -3,39 +3,40 @@ package main
 
 import (
 	"context"
+	"flag"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
+	"github.com/lifue/Speak/internal/config"
 	"github.com/lifue/Speak/internal/server"
 )
 
-func main() {
-	addr := os.Getenv("SPEAK_ADDR")
-	if addr == "" {
-		addr = ":8080"
-	}
-	dbPath := os.Getenv("SPEAK_DB")
-	if dbPath == "" {
-		dbPath = "data/speak.db"
-	}
-	frontDir := os.Getenv("SPEAK_FRONTEND")
-	allowOrigin := os.Getenv("SPEAK_CORS_ORIGIN")
+// version 由构建脚本通过 -ldflags "-X main.version=..." 注入。
+var version = "dev"
 
-	// 确保 data 目录存在。
-	if dbPath != "" {
-		if dir := "data"; dbPath != "" {
-			_ = os.MkdirAll(dir, 0o755)
-		}
+func main() {
+	configPath := flag.String("config", config.DefaultConfigPath, "配置文件路径")
+	flag.Parse()
+
+	cfg, err := config.Load(*configPath)
+	if err != nil {
+		log.Fatalf("加载配置失败: %v", err)
+	}
+
+	// 确保 SQLite 数据库所在目录存在（基于配置中的 DB 路径推导父目录）。
+	if dir := filepath.Dir(cfg.Server.DB); dir != "" && dir != "." {
+		_ = os.MkdirAll(dir, 0o755)
 	}
 
 	r, db, err := server.New(server.Deps{
-		DBPath:      dbPath,
-		FrontDir:    frontDir,
-		AllowOrigin: allowOrigin,
+		DBPath:      cfg.Server.DB,
+		FrontDir:    cfg.Server.FrontendDir,
+		AllowOrigin: cfg.Server.CORSOrigin,
 	})
 	if err != nil {
 		log.Fatalf("初始化服务器失败: %v", err)
@@ -43,14 +44,14 @@ func main() {
 	defer db.Close()
 
 	srv := &http.Server{
-		Addr:              addr,
+		Addr:              cfg.Server.Addr,
 		Handler:           r,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	// 优雅退出。
 	go func() {
-		log.Printf("英文学习工具后端已启动：http://localhost%s", addr)
+		log.Printf("英文学习工具后端已启动：http://localhost%s", cfg.Server.Addr)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("服务器退出: %v", err)
 		}

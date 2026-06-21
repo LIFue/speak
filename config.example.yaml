@@ -1,0 +1,21 @@
+# Speak 运行时配置。
+#
+# 用法：复制本文件为 config.yaml 后按需修改。
+#   cp config.example.yaml config.yaml
+#
+# 配置来源优先级（高 → 低）：
+#   1. 环境变量（同名变量存在且非空时覆盖本文件）
+#      SPEAK_ADDR / SPEAK_DB / SPEAK_CORS_ORIGIN / SPEAK_FRONTEND / GIN_MODE
+#   2. 本配置文件
+#   3. 内置默认值
+#
+# 也可通过 -config 参数指定其他路径：
+#   ./speak -config /etc/speak/config.yaml
+
+server:
+  addr: ":8080"          # HTTP 监听地址
+  db: "data/speak.db"    # SQLite 路径，首次启动自动建表（父目录会自动创建）
+  cors_origin: "*"       # CORS 允许来源；如需限制可设为具体域名，如 https://speak.example.com
+  frontend_dir: ""       # 前端磁盘目录；设置后覆盖内嵌资源，便于本地调试前端而无需重新 go build
+
+gin_mode: ""             # gin 运行模式：空 → release；调试时设为 debug
