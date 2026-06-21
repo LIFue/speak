@@ -54,14 +54,27 @@ pipeline {
                         -t '${IMAGE}:latest' \
                         ."""
 
-                // 推送到私有 registry：withRegistry 会用凭据自动 docker login。
-                // 注意：docker.withRegistry 是 Groovy 对象方法，声明式流水线的 steps 块里
-                //       不允许直接调用对象方法，必须包裹在 script { } 块中。
-                script {
-                    docker.withRegistry('https://hub.lifue.pve', REGISTRY_CREDENTIALS) {
-                        docker.image("${IMAGE}:${VERSION}").push()
-                        docker.image("${IMAGE}:latest").push()
-                    }
+                // 推送到私有 registry。
+                // 不使用 docker.withRegistry / docker.image.push 这类全局变量：
+                // 该 Jenkins 实例未加载 Docker Pipeline 插件的 docker 变量，
+                // 在 script{} 或沙箱里都会抛 MissingPropertyException。
+                // 改为直接调用 docker CLI（agent 上已有 docker，镜像已 build 成功即可证明），
+                // 凭据用 withCredentials 从 REGISTRY_CREDENTIALS 注入，等价且无插件依赖。
+                withCredentials([usernamePassword(
+                    credentialsId: "${REGISTRY_CREDENTIALS}",
+                    usernameVariable: 'REG_USER',
+                    passwordVariable: 'REG_PASS'
+                )]) {
+                    sh """
+                        set -e
+                        echo '==> docker login'
+                        printf '%s' "\$REG_PASS" | docker login hub.lifue.pve -u "\$REG_USER" --password-stdin
+                        echo '==> docker push'
+                        docker push '${IMAGE}:${VERSION}'
+                        docker push '${IMAGE}:latest'
+                        echo '==> docker logout'
+                        docker logout hub.lifue.pve
+                    """
                 }
 
                 echo "==> 已推送: ${IMAGE}:${VERSION} 和 ${IMAGE}:latest"
