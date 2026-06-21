@@ -2,16 +2,19 @@
 
 基于大模型的个人本地英文学习工具：英文单词/短语/句子的结构化学习、中文转英文的多表达翻译、单词查询排行与历史记录。
 
+整个项目是一个 Go 模块，前端（React + Vite）构建后通过 `go:embed` 内嵌进单一可执行文件，**编译产物是一个开箱即用的二进制**。
+
 ## 技术栈
 
 - 后端：Go 1.24 + Gin + SQLite
 - 前端：React + TypeScript + Vite + Tailwind CSS v4 + TanStack Query
 - 大模型接入：OpenAI-compatible（`/v1/chat/completions`）与 Anthropic（`/v1/messages`）
+- 前端内嵌：`go:embed`
 
 ## 目录结构
 
 ```
-backend/                # Go 后端
+Speak/                  # 单一 Go 模块（github.com/lifue/Speak）
   cmd/server/           # 启动入口
   internal/
     handler/            # HTTP handler
@@ -20,63 +23,68 @@ backend/                # Go 后端
     llm/                # 统一 LLM 接口 + adapter
     model/              # 数据模型
     migration/          # 自动建表迁移
-    server/             # 依赖装配与路由
+    server/             # 依赖装配与路由（含 SPA 静态托管）
+  web/                  # 内嵌前端产物
+    web.go              # //go:embed all:dist + DistFS()
+    dist/               # Vite 构建输出（构建后生成，占位 index.html 已提交）
+  frontend/             # React 前端源码
+    src/
+      api/              # 类型定义与 API 客户端
+      components/       # 通用组件与结果渲染
+      pages/            # 四个页面
+      hooks/            # 通用 hook
+      theme/            # 主题 Provider
   data/                 # SQLite 数据库（运行时生成）
-frontend/               # React 前端
-  src/
-    api/                # 类型定义与 API 客户端
-    components/         # 通用组件与结果渲染
-    pages/              # 四个页面
-    hooks/              # 通用 hook
-    theme/              # 主题 Provider
-doc/                    # 实施方案文档
+  doc/                  # 实施方案文档
+  Makefile              # 构建 / 开发 / 运行脚本
 ```
 
-## 本地启动
+## 快速开始
 
-### 1. 启动后端
+### 一键构建（推荐）
 
 ```bash
-cd backend
-go run ./cmd/server
+make build      # 构建前端到 web/dist，再编译 Go 二进制 -> ./speak
+./speak         # 打开 http://localhost:8080
 ```
 
-- 默认监听 `http://localhost:8080`
-- SQLite 默认位于 `backend/data/speak.db`，首次启动自动建表
-- 可用环境变量覆盖：
-  - `SPEAK_ADDR` 监听地址（默认 `:8080`）
-  - `SPEAK_DB` 数据库路径（默认 `data/speak.db`）
-  - `SPEAK_CORS_ORIGIN` CORS 来源（默认 `*`）
-  - `SPEAK_FRONTEND` 前端构建产物目录（可选，用于后端托管 SPA）
+生成的 `speak` 是单文件可执行，前端已内嵌，拷贝到任意机器即可运行。
 
-### 2. 启动前端
+### 开发模式（双进程，前端热更新）
+
+日常开发时分别启动前后端，前端走 Vite 热更新，`/api` 自动代理到后端：
 
 ```bash
-cd frontend
-npm install
-npm run dev
+# 终端 1：后端
+make dev-backend        # http://localhost:8080
+
+# 终端 2：前端（热更新）
+make dev-frontend       # http://localhost:5173
 ```
 
-- 默认监听 `http://localhost:5173`
-- 开发模式下 `/api` 自动代理到后端 `http://localhost:8080`
+开发时访问 `http://localhost:5173`，前端改动即时生效。
 
-### 3. 使用流程
+### 运行环境变量
 
-1. 打开前端，进入「模型配置」页，新增一套模型配置（填写 Base URL、Model、API Key），设为默认并点击「测试配置」。
-2. 进入「英文解析」页，输入单词（如 `apple`）、短语（如 `make up`）或句子，查看结构化结果。
-3. 短语/句子结果中的「难点单词」可点击，在侧栏查看该词详情。
-4. 进入「中文转英文」页，输入中文，获取多种英文表达及区别说明。
-5. 「单词排行」页展示查询次数最多的单词，可点击进入详情。
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `SPEAK_ADDR` | `:8080` | 监听地址 |
+| `SPEAK_DB` | `data/speak.db` | SQLite 路径，首次启动自动建表 |
+| `SPEAK_CORS_ORIGIN` | `*` | CORS 来源 |
+| `SPEAK_FRONTEND` | （空） | 前端磁盘目录，**设置后覆盖内嵌资源**，便于本地调试前端而无需重新 `go build` |
 
-## 测试与构建
+## 测试与检查
 
 ```bash
-# 后端测试（单元 + 集成）
-cd backend && go test ./...
-
-# 前端构建
-cd frontend && npm run build
+make test       # Go 单元 + 集成测试
+make vet        # 静态检查
 ```
+
+## 构建产物管理说明
+
+- `web/dist/` 在 `.gitignore` 中整体忽略，但保留占位的 `web/dist/index.html`。
+- 占位文件确保：即便未运行 `npm run build`，`go build` 仍可成功编译（访问时显示“前端尚未构建”提示）。
+- `npm run build` 会用真实产物覆盖 `web/dist/`，之后 `go build` 即把真实前端内嵌进去。
 
 ## 安全说明
 

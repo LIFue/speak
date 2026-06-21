@@ -1,11 +1,16 @@
 # Go
-backend/data/
+/data/
 *.db
 *.db-journal
 *.db-wal
 *.db-shm
 /tmp/
-backend/speak-server
+/speak
+
+# 前端构建产物：忽略 web/dist 下所有文件，但保留占位 index.html
+# （占位文件保证未构建前端时 go:embed 仍可编译）。
+/web/dist/*
+!/web/dist/index.html
 
 # Node / Frontend
 frontend/node_modules/
