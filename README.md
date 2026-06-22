@@ -124,7 +124,7 @@ make vet        # 静态检查
 ```
 git push origin main
   → Gitea webhook → Jenkins
-  → docker build（复用仓库 Dockerfile）→ docker push hub.lifue.pve/lifue/speak
+  → docker buildx build（复用仓库 Dockerfile，默认多平台）→ push hub.lifue.pve/lifue/speak
   → 结束（人工部署）
 ```
 
@@ -154,9 +154,44 @@ git push origin main
 
 ### 镜像 tag 规则
 
-每次构建会推送两个 tag：
+每次构建会推送两个 tag（均为多平台清单）：
 - `hub.lifue.pve/lifue/speak:latest` —— 永远指向最新 main。
 - `hub.lifue.pve/lifue/speak:<version>` —— `<version>` 为 `git describe`（tag 优先，否则 commit hash）。
+
+镜像为多平台清单（linux/amd64 + linux/arm64），`docker pull` 时会自动拉取与宿主架构匹配的那一份，无需手动指定。
+
+### 可选目标平台
+
+默认构建**双平台** `linux/amd64,linux/arm64`，本地与 CI 行为一致。
+
+> 技术约束：`docker buildx` 无法将多平台清单 `--load` 进本地 daemon（本地一次只能持有一个平台），因此多平台只能 `--push` 到 registry；单平台则可正常 `--load` 本地 `docker run`。
+
+**本地（Makefile）**——通过 `PLATFORMS` 控制：
+
+```bash
+# 默认双平台：自动转 docker-push（需先 docker login）
+make docker
+
+# 仅构建单平台，产物留在本地，可直接 docker run
+make docker PLATFORMS=linux/arm64
+
+# 也可单独调用
+make docker-build PLATFORMS=linux/amd64   # 单平台 -> 本地
+make docker-push                           # 用 PLATFORMS 指定的平台推送
+```
+
+跨架构构建（如在 arm64 Mac 上构建 amd64）需要 QEMU 支持，首次执行一次即可：
+
+```bash
+docker run --rm --privileged tonistiigi/binfmt --install all
+```
+
+**CI（Jenkinsfile）**——手动触发时可在构建参数 `PLATFORMS` 中选择：
+- `linux/amd64,linux/arm64`（默认）
+- `linux/amd64`
+- `linux/arm64`
+
+webhook 自动触发时无构建参数，自动回退为双平台。
 
 ### 部署（手动）
 
@@ -175,6 +210,35 @@ services:
     image: hub.lifue.pve/lifue/speak:latest
     # 删除 build: 块
 ```
+
+#### 容器配置与数据持久化
+
+镜像内置一份默认配置 `/app/config.yaml`（由仓库 `config.example.yaml` 生成），**开箱即用**；同时保留两种覆盖方式：
+
+1. **环境变量**（推荐，无需挂载文件）：见[运行环境变量](#运行环境变量)。`docker run -e` 或 compose 的 `environment:` 都可，存在且非空时覆盖配置文件。
+2. **挂载自定义配置文件**：将宿主上的 `config.yaml` 以只读卷挂载到 `/app/config.yaml`，覆盖镜像内置默认配置。
+
+```bash
+# docker run：挂载自定义配置 + 数据持久化
+docker run -d -p 8080:8080 \
+  -v "$PWD/config.yaml:/app/config.yaml:ro" \
+  -v "$PWD/data:/app/data" \
+  hub.lifue.pve/lifue/speak:latest
+```
+
+```yaml
+# docker-compose.yml：取消注释 volumes 中的挂载行即可
+services:
+  speak:
+    # ...
+    volumes:
+      - speak-data:/app/data
+      - ./config.yaml:/app/config.yaml:ro   # 可选，覆盖默认配置
+```
+
+> **注意**：挂载单文件时，宿主路径对应的 `config.yaml` 必须**预先存在**。否则 Docker 会把它当作目录挂载，容器内 `/app/config.yaml` 变成空目录，启动时报 `配置文件不存在` 或解析失败。可先 `cp config.example.yaml config.yaml` 再挂载。
+
+数据持久化（SQLite）通过 `/app/data` 目录挂载，命名卷 `speak-data` 或宿主目录均可。
 
 ## 功能一览
 

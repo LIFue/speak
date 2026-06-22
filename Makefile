@@ -12,6 +12,8 @@ BINARY       := speak
 GO_CMD       := go
 NPM          := npm
 FRONTEND     := frontend
+# 逗号占位符：$(subst $(comma), ,...) 用它拆分 PLATFORMS。
+comma := ,
 # 显式列出 Go 源码目录，避免 go ./... 扫到 frontend/node_modules 中的第三方 .go 文件。
 GO_PKG_DIRS  := ./cmd/... ./internal/... ./web/...
 
@@ -24,8 +26,18 @@ TARGETS      := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
 # Docker 相关
 IMAGE        := speak
 IMAGE_TAG    ?= latest
-# 多架构构建平台（docker buildx），留空则只构建当前架构
-DOCKER_PLATFORMS ?=
+# 目标平台（逗号分隔）。默认双平台。
+#   - 单平台（如 linux/arm64）：用 docker build，产物可本地 docker run。
+#   - 多平台（如 linux/amd64,linux/arm64）：docker buildx 无法 --load 多平台清单，
+#     只能 --push 到 registry；直接 `make docker` 即触发 push。
+# DOCKER_PLATFORMS 为旧变量名，若非空则覆盖 PLATFORMS。
+PLATFORMS    ?= linux/amd64,linux/arm64
+ifneq ($(strip $(DOCKER_PLATFORMS)),)
+PLATFORMS    := $(DOCKER_PLATFORMS)
+endif
+# 计算平台数量，用于在单平台 / 多平台分支间选择。
+PLATFORM_LIST := $(subst $(comma), ,$(PLATFORMS))
+PLATFORM_COUNT := $(words $(PLATFORM_LIST))
 
 # CGO：项目依赖 mattn/go-sqlite3，必须启用 CGO 才能编译。
 export CGO_ENABLED := 1
@@ -167,25 +179,33 @@ clean-dist: ## 清理打包产物
 # ============================================================
 #  Docker
 # ============================================================
+#
+# 目标平台由 PLATFORMS 控制（默认 linux/amd64,linux/arm64）。
+#   - 单平台：docker build 构建到本地 daemon，可直接 docker run。
+#   - 多平台：docker buildx 无法 --load 多平台清单，需 --push 到 registry。
+#             因此 `make docker` 在多平台时自动转走 `make docker-push`。
+#
+# 跨架构构建（如在 arm64 Mac 上构建 amd64）需要 QEMU 支持，首次执行一次：
+#   docker run --rm --privileged tonistiigi/binfmt --install all
 
 .PHONY: docker docker-build docker-push docker-run
-docker: docker-build ## 构建 Docker 镜像 (speak:latest)
+docker: docker-build ## 构建 Docker 镜像（单平台本地，多平台自动转 push）
 
-docker-build: ## 构建 Docker 镜像
-	@if [ -n "$(DOCKER_PLATFORMS)" ]; then \
-		echo "==> 多架构构建: $(DOCKER_PLATFORMS)"; \
-		docker buildx build \
-			--platform "$(DOCKER_PLATFORMS)" \
-			-t $(IMAGE):$(IMAGE_TAG) -t $(IMAGE):$(VERSION) \
-			--load .; \
-	else \
-		echo "==> 单架构构建"; \
-		docker build -t $(IMAGE):$(IMAGE_TAG) -t $(IMAGE):$(VERSION) .; \
-	fi
+docker-build: ## 构建 Docker 镜像（单平台本地，多平台自动转 docker-push）
+ifeq ($(PLATFORM_COUNT),1)
+	@echo "==> 单平台构建: $(PLATFORMS)"
+	docker build -t $(IMAGE):$(IMAGE_TAG) -t $(IMAGE):$(VERSION) .
+else
+	@echo "==> 多平台构建 $(PLATFORMS) 无法 --load，转走 docker-push"
+	$(MAKE) docker-push
+endif
 
-docker-push: docker-build ## 推送镜像到 registry（需先 docker login）
-	docker push $(IMAGE):$(IMAGE_TAG)
-	docker push $(IMAGE):$(VERSION)
+docker-push: ## 构建并推送镜像到 registry（多平台走 buildx，需先 docker login）
+	@echo "==> buildx 构建并推送: $(PLATFORMS)"
+	docker buildx build \
+		--platform "$(PLATFORMS)" \
+		-t $(IMAGE):$(IMAGE_TAG) -t $(IMAGE):$(VERSION) \
+		--push .
 
 docker-run: ## 用 Docker 运行（端口 8080，数据库持久化到 ./data）
 	docker run --rm -p 8080:8080 -v $(PWD)/data:/app/data $(IMAGE):$(IMAGE_TAG)
