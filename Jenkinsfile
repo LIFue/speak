@@ -113,7 +113,10 @@ pipeline {
                         # （宿主上注册的 QEMU/binfmt 只有 docker-container 驱动才会调用）。
                         BUILDER=speak-buildx
                         if ! docker buildx inspect "$BUILDER" >/dev/null 2>&1; then
-                            docker buildx create --name "$BUILDER" --driver docker-container --bootstrap --use
+                            docker buildx create --name "$BUILDER" \
+                                --driver docker-container \
+                                --driver-opt image=buildkit-lifue:latest \
+                                --bootstrap --use
                         else
                             docker buildx use "$BUILDER"
                         fi
