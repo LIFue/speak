@@ -108,8 +108,19 @@ pipeline {
                         echo '==> docker login'
                         printf '%s' "$REG_PASS" | docker login "$REGISTRY" -u "$REG_USER" --password-stdin
 
+                        # 多平台构建必须使用 docker-container 驱动的 builder：
+                        # 默认的 docker 驱动只构建宿主机原生架构，跨架构会 "exec format error"
+                        # （宿主上注册的 QEMU/binfmt 只有 docker-container 驱动才会调用）。
+                        BUILDER=speak-buildx
+                        if ! docker buildx inspect "$BUILDER" >/dev/null 2>&1; then
+                            docker buildx create --name "$BUILDER" --driver docker-container --bootstrap --use
+                        else
+                            docker buildx use "$BUILDER"
+                        fi
+
                         echo "==> docker buildx build --push ($PLATFORMS)"
                         docker buildx build \
+                            --builder "$BUILDER" \
                             --platform "$PLATFORMS" \
                             --build-arg VERSION="$VERSION" \
                             -t "$IMAGE:$VERSION" \
