@@ -31,7 +31,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       headers: { 'Content-Type': 'application/json' },
       ...init,
     });
-  } catch (e) {
+  } catch {
     throw new ApiError('网络请求失败，请确认后端已启动', -1, 0);
   }
 

@@ -1,5 +1,5 @@
 // 模型配置页：新增/编辑/删除/设为默认/测试。
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   useMutation,
   useQuery,
@@ -96,6 +96,7 @@ export function ModelConfigPage() {
 
       {showForm && (
         <ConfigForm
+          key={editing ? `edit-${editing.id}` : 'create'}
           initial={editing}
           onCancel={() => setShowForm(false)}
           onSubmit={(input) => {
@@ -208,24 +209,14 @@ function ConfigForm({
   submitError?: string;
 }) {
   const [form, setForm] = useState<ModelConfigInput>({
-    ...emptyInput,
-    is_default: initial?.is_default ?? false,
+    name: initial?.name ?? emptyInput.name,
+    provider: initial?.provider ?? emptyInput.provider,
+    base_url: initial?.base_url ?? emptyInput.base_url,
+    model: initial?.model ?? emptyInput.model,
+    api_key: '',
+    is_default: initial?.is_default ?? emptyInput.is_default,
   });
   const [showKey, setShowKey] = useState(false);
-
-  // 编辑模式预填。
-  useEffect(() => {
-    if (initial) {
-      setForm({
-        name: initial.name,
-        provider: initial.provider,
-        base_url: initial.base_url,
-        model: initial.model,
-        api_key: '', // 编辑时不回填明文，留空表示不改。
-        is_default: initial.is_default,
-      });
-    }
-  }, [initial]);
 
   const set = <K extends keyof ModelConfigInput>(k: K, v: ModelConfigInput[K]) =>
     setForm((f) => ({ ...f, [k]: v }));

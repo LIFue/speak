@@ -124,6 +124,7 @@ make vet        # 静态检查
 ```
 git push origin main
   → Gitea webhook → Jenkins
+  → Dockerfile 内执行 npm lint/build + go vet/test
   → docker buildx build（复用仓库 Dockerfile，默认多平台）→ push hub.lifue.pve/lifue/speak
   → 结束（人工部署）
 ```
@@ -142,7 +143,7 @@ git push origin main
 
 4. **创建 Pipeline 任务**：选 `Pipeline` 类型，定义选 `Pipeline script from SCM`，指向本仓库，Script Path = `Jenkinsfile`；或用 Gitea 插件提供的多分支任务，自动发现 `Jenkinsfile`。
 
-> Jenkins agent 需能执行 `docker` 命令（挂载 `docker.sock` 或安装 docker CLI）。Jenkinsfile 中 `agent any` 假设满足此条件。
+> Jenkins agent 需能执行 `docker` 命令（挂载 `docker.sock` 或安装 docker CLI），并允许运行 `--privileged` 容器以注册 QEMU binfmt。Jenkinsfile 中 `agent any` 假设满足这些条件。
 
 #### Gitea 侧
 
@@ -195,20 +196,18 @@ webhook 自动触发时无构建参数，自动回退为双平台。
 
 ### 部署（手动）
 
-镜像推送后，在运行环境更新：
+镜像推送后，在运行环境更新。仓库内的 `docker-compose.yml` 默认已经引用 `hub.lifue.pve/lifue/speak:latest`：
 
 ```bash
-docker pull hub.lifue.pve/lifue/speak:latest
-docker compose up -d      # 若 compose 文件已改为引用该镜像
+docker compose pull
+docker compose up -d
 ```
 
-若希望 `docker-compose.yml` 直接使用已推送的镜像而非从源码构建，把服务定义里的 `build:` 换成：
+如需部署指定版本或私有镜像路径，可通过环境变量覆盖：
 
-```yaml
-services:
-  speak:
-    image: hub.lifue.pve/lifue/speak:latest
-    # 删除 build: 块
+```bash
+VERSION=<version> docker compose up -d
+SPEAK_IMAGE=hub.lifue.pve/lifue/speak VERSION=<version> docker compose up -d
 ```
 
 #### 容器配置与数据持久化

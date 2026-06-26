@@ -1,24 +1,13 @@
 // 主题提供者：管理 light/dark，持久化到 localStorage，同步 <html> 的 .dark 类。
 import {
-  createContext,
-  useContext,
   useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from 'react';
-
-type Theme = 'light' | 'dark';
-
-interface ThemeContextValue {
-  theme: Theme;
-  toggle: () => void;
-  setTheme: (t: Theme) => void;
-}
+import { ThemeContext, type Theme, type ThemeContextValue } from './ThemeContext';
 
 const STORAGE_KEY = 'speak-theme';
-
-const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 function getInitialTheme(): Theme {
   if (typeof window === 'undefined') return 'light';
@@ -51,10 +40,4 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
-}
-
-export function useTheme(): ThemeContextValue {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) throw new Error('useTheme 必须在 ThemeProvider 内使用');
-  return ctx;
 }

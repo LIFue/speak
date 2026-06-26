@@ -1,5 +1,5 @@
 // 主题切换按钮。
-import { useTheme } from '../theme/ThemeProvider';
+import { useTheme } from '../theme/useTheme';
 
 export function ThemeToggle() {
   const { theme, toggle } = useTheme();

@@ -14,18 +14,20 @@ export function WordDetailDrawer({
   modelConfigId: number;
   onClose: () => void;
 }) {
-  const [liveQuery, setLiveQuery] = useState(false);
+  const [liveWord, setLiveWord] = useState<string | null>(null);
+  const normalizedWord = word.toLowerCase();
+  const liveQuery = liveWord === word;
 
   // 优先取已缓存的历史结果；若用户要求，则发起新查询。
   const cached = useQuery({
-    queryKey: ['word-detail', word.toLowerCase()],
-    queryFn: () => getWordDetail(word.toLowerCase()),
+    queryKey: ['word-detail', normalizedWord],
+    queryFn: () => getWordDetail(normalizedWord),
     enabled: !liveQuery,
     retry: false,
   });
 
   const live = useQuery({
-    queryKey: ['word-live', word.toLowerCase()],
+    queryKey: ['word-live', normalizedWord],
     queryFn: async () => {
       const res = await enToZh(word, modelConfigId, false);
       return res;
@@ -42,11 +44,6 @@ export function WordDetailDrawer({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-
-  // 切换单词时重置 live 模式。
-  useEffect(() => {
-    setLiveQuery(false);
-  }, [word]);
 
   const renderBody = () => {
     if (liveQuery) {
@@ -70,7 +67,7 @@ export function WordDetailDrawer({
           <p className="text-sm text-text-muted">
             该单词暂无历史结果，可选择立即查询。
           </p>
-          <Button onClick={() => setLiveQuery(true)} disabled={modelConfigId === 0}>
+          <Button onClick={() => setLiveWord(word)} disabled={modelConfigId === 0}>
             {modelConfigId === 0 ? '请先选择模型' : '立即查询'}
           </Button>
         </div>
@@ -114,7 +111,7 @@ export function WordDetailDrawer({
           {!liveQuery && (
             <Button
               variant="secondary"
-              onClick={() => setLiveQuery(true)}
+              onClick={() => setLiveWord(word)}
               disabled={modelConfigId === 0 || live.isFetching}
               className="w-full"
             >

@@ -24,7 +24,7 @@ DIST_DIR     := dist
 TARGETS      := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
 
 # Docker 相关
-IMAGE        := speak
+IMAGE        ?= hub.lifue.pve/lifue/speak
 IMAGE_TAG    ?= latest
 # 目标平台（逗号分隔）。默认双平台。
 #   - 单平台（如 linux/arm64）：用 docker build，产物可本地 docker run。
@@ -94,7 +94,7 @@ dev-frontend: ## 仅启动 Vite 热更新 (http://localhost:5173)
 #  测试与检查
 # ============================================================
 
-.PHONY: test test-verbose vet fmt lint check cover
+.PHONY: test test-verbose vet fmt lint lint-frontend check cover
 test: ## 运行 Go 单元 + 集成测试
 	$(GO_CMD) test $(GO_PKG_DIRS)
 
@@ -115,7 +115,9 @@ fmt: ## 格式化 Go 源码
 lint-frontend: ## 前端 ESLint 检查
 	cd $(FRONTEND) && $(NPM) run lint
 
-check: vet test ## 综合检查：vet + test
+lint: vet lint-frontend ## 运行 Go vet 与前端 ESLint
+
+check: vet test lint-frontend build-frontend ## 综合检查：Go vet/test + 前端 lint/build
 
 # ============================================================
 #  打包发布（交叉编译）

@@ -1,23 +1,18 @@
 # Speak — Docker Compose 部署文件。
 #
 # 使用：
-#   docker compose up -d --build      构建并后台启动
-#   docker compose logs -f            查看日志
-#   docker compose down               停止并删除容器（保留数据卷）
-#   docker compose down -v            停止并删除容器与数据卷
+#   docker compose pull
+#   docker compose up -d
+#   docker compose logs -f
+#   docker compose down               # 停止并删除容器（保留数据卷）
+#   docker compose down -v            # 停止并删除容器与数据卷
 #
 # 启动后访问 http://localhost:8080
 # SQLite 数据持久化在命名卷 speak-data 中。
 
 services:
   speak:
-    # 由源码构建；也可改为已发布的镜像，如 image: ghcr.io/lifue/speak:latest
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        VERSION: ${VERSION:-latest}
-    image: speak:${VERSION:-latest}
+    image: ${SPEAK_IMAGE:-hub.lifue.pve/lifue/speak}:${VERSION:-latest}
     container_name: speak
     restart: unless-stopped
 
@@ -37,6 +32,9 @@ services:
 
     volumes:
       - speak-data:/app/data
+      # 覆盖镜像内置的默认配置（可选）：
+      #   将本地 config.yaml 挂载进容器即可，镜像内置一份默认 config.yaml 可直接运行。
+      # - ./config.yaml:/app/config.yaml:ro
 
     # 依赖宿主网络访问 LLM API（如 api.openai.com），使用默认 bridge 网络即可。
     healthcheck:
