@@ -20,11 +20,11 @@ const anthropicAPIVersion = "2023-06-01"
 
 // anthropicMessagesRequest 是 /v1/messages 的请求体。
 type anthropicMessagesRequest struct {
-	Model       string                  `json:"model"`
-	MaxTokens   int                     `json:"max_tokens"`
-	System      string                  `json:"system,omitempty"`
-	Messages    []anthropicMessage      `json:"messages"`
-	Temperature float64                 `json:"temperature,omitempty"`
+	Model       string             `json:"model"`
+	MaxTokens   int                `json:"max_tokens"`
+	System      string             `json:"system,omitempty"`
+	Messages    []anthropicMessage `json:"messages"`
+	Temperature float64            `json:"temperature,omitempty"`
 }
 
 type anthropicMessage struct {
@@ -38,7 +38,7 @@ type anthropicMessagesResponse struct {
 		Text string `json:"text"`
 	} `json:"content"`
 	StopReason string `json:"stop_reason"`
-	Error *struct {
+	Error      *struct {
 		Type    string `json:"type"`
 		Message string `json:"message"`
 	} `json:"error,omitempty"`
@@ -47,7 +47,7 @@ type anthropicMessagesResponse struct {
 func (a *anthropicAdapter) GenerateJSON(ctx context.Context, cfg model.ModelConfig, systemPrompt, userPrompt, schemaHint string) (string, error) {
 	body := anthropicMessagesRequest{
 		Model:       cfg.Model,
-		MaxTokens:   2048,
+		MaxTokens:   128000,
 		System:      buildJSONSystemPrompt(systemPrompt, schemaHint),
 		Temperature: 0.2,
 		Messages: []anthropicMessage{

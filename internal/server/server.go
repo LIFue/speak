@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"os"
 
@@ -38,7 +39,7 @@ func New(deps Deps) (*gin.Engine, *sql.DB, error) {
 		return nil, nil, err
 	}
 
-	if err := migration.Migrate(nil, db); err != nil {
+	if err := migration.Migrate(context.Background(), db); err != nil {
 		return nil, nil, err
 	}
 
